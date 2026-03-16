@@ -11,9 +11,9 @@ class TestDAGSchedule:
 
     @patch('dag_schedule_graph.dag_schedule.DagBag')
     def test_get_qualified_dags(self, mock_dag_bag):
-        test_dag_1 = DAG('test-dag-1', start_date=pendulum_datetime(2020, 1, 1))
-        test_dag_2 = DAG('test-dag-2', start_date=pendulum_datetime(2020, 1, 2))
-        test_dag_3 = DAG('test-dag-2', start_date=pendulum_datetime(2020, 1, 3))
+        test_dag_1 = DAG('test-dag-1', start_date=pendulum_datetime(2020, 1, 1), schedule='@daily')
+        test_dag_2 = DAG('test-dag-2', start_date=pendulum_datetime(2020, 1, 2), schedule='@daily')
+        test_dag_3 = DAG('test-dag-3', start_date=pendulum_datetime(2020, 1, 3), schedule='@daily')
         mock_dag_bag.return_value.dags = {
             'test-dag-1': test_dag_1,
             'test-dag-2': test_dag_2,
@@ -26,20 +26,9 @@ class TestDAGSchedule:
         assert dags == [test_dag_1, test_dag_2]
 
     @patch('dag_schedule_graph.dag_schedule.DagBag')
-    def test_get_qualified_dags_should_skip_sub_dags(self, mock_dag_bag):
+    def test_get_qualified_dags_should_skip_dags_with_no_schedule(self, mock_dag_bag):
         base_dttm = pendulum_datetime(2020, 1, 2)
-        test_dag = DAG('test-dag')
-        test_dag.is_subdag = True
-        mock_dag_bag.return_value.dags = {'test-dag': test_dag}
-
-        dags = get_qualified_dags(base_dttm)
-
-        assert dags == []
-
-    @patch('dag_schedule_graph.dag_schedule.DagBag')
-    def test_get_qualified_dags_should_skip_dags_with_schedule_interval_none(self, mock_dag_bag):
-        base_dttm = pendulum_datetime(2020, 1, 2)
-        test_dag = DAG('test-dag', schedule_interval=None)
+        test_dag = DAG('test-dag', schedule=None)
         mock_dag_bag.return_value.dags = {'test-dag': test_dag}
 
         dags = get_qualified_dags(base_dttm)
@@ -49,7 +38,7 @@ class TestDAGSchedule:
     @patch('dag_schedule_graph.dag_schedule.DagBag')
     def test_get_qualified_dags_should_skip_dags_with_future_start_date(self, mock_dag_bag):
         base_dttm = pendulum_datetime(2020, 1, 2)
-        test_dag = DAG('test-dag', start_date=pendulum_datetime(3020, 1, 1))
+        test_dag = DAG('test-dag', start_date=pendulum_datetime(3020, 1, 1), schedule='@daily')
         mock_dag_bag.return_value.dags = {'test-dag': test_dag}
 
         dags = get_qualified_dags(base_dttm)
@@ -59,7 +48,7 @@ class TestDAGSchedule:
     @patch('dag_schedule_graph.dag_schedule.DagBag')
     def test_get_qualified_dags_should_skip_dags_with_future_start_date_in_default_args(self, mock_dag_bag):
         base_dttm = pendulum_datetime(2020, 1, 2)
-        test_dag = DAG('test-dag-1', default_args={'start_date': pendulum_datetime(3020, 1, 1)})
+        test_dag = DAG('test-dag-1', default_args={'start_date': pendulum_datetime(3020, 1, 1)}, schedule='@daily')
         mock_dag_bag.return_value.dags = {'test_dag': test_dag}
 
         dags = get_qualified_dags(base_dttm)
@@ -70,16 +59,16 @@ class TestDAGSchedule:
     def test_get_dag_schedule_for_cron_expression(self, mock_get_qualified_dags):
         from_dttm = pendulum_datetime(2020, 1, 1)
         to_dttm = pendulum_datetime(2020, 1, 2)
-        mock_get_qualified_dags.return_value = [
-            DAG('test-dag-1', start_date=from_dttm, schedule_interval='0 */8 * * *'),
-            DAG('test-dag-2', start_date=from_dttm, schedule_interval='0 */16 * * *')
-        ]
+
+        dag1 = DAG('test-dag-1', start_date=from_dttm, schedule='0 */8 * * *')
+        dag2 = DAG('test-dag-2', start_date=from_dttm, schedule='0 */16 * * *')
+        mock_get_qualified_dags.return_value = [dag1, dag2]
 
         expected = {
             pendulum_datetime(2020, 1, 1, 0).timestamp() * 1000: ['test-dag-1', 'test-dag-2'],
             pendulum_datetime(2020, 1, 1, 8).timestamp() * 1000: ['test-dag-1'],
             pendulum_datetime(2020, 1, 1, 16).timestamp() * 1000: ['test-dag-1', 'test-dag-2'],
-            pendulum_datetime(2020, 1, 2, 0).timestamp() * 1000: ['test-dag-1', 'test-dag-2']
+            pendulum_datetime(2020, 1, 2, 0).timestamp() * 1000: ['test-dag-1']
         }
         assert get_dag_schedules(from_dttm, to_dttm) == expected
 
@@ -87,10 +76,10 @@ class TestDAGSchedule:
     def test_get_dag_schedule_for_airflow_cron_preset(self, mock_get_qualified_dags):
         from_dttm = pendulum_datetime(2020, 1, 5)
         to_dttm = pendulum_datetime(2020, 1, 6)
-        mock_get_qualified_dags.return_value = [
-            DAG(dag_id='test-dag-1', start_date=from_dttm, schedule_interval='@weekly'),
-            DAG(dag_id='test-dag-2', start_date=from_dttm, schedule_interval='@daily'),
-        ]
+
+        dag1 = DAG(dag_id='test-dag-1', start_date=from_dttm, schedule='@weekly')
+        dag2 = DAG(dag_id='test-dag-2', start_date=from_dttm, schedule='@daily')
+        mock_get_qualified_dags.return_value = [dag1, dag2]
 
         expected = {
             pendulum_datetime(2020, 1, 5, 0, 0).timestamp() * 1000: ['test-dag-1', 'test-dag-2'],
@@ -102,10 +91,10 @@ class TestDAGSchedule:
     def test_get_dag_schedule_for_timedelta(self, mock_get_qualified_dags):
         from_dttm = pendulum_datetime(2020, 1, 1)
         to_dttm = pendulum_datetime(2020, 1, 2)
-        mock_get_qualified_dags.return_value = [
-            DAG(dag_id='test-dag-1', start_date=from_dttm, schedule_interval=timedelta(hours=8)),
-            DAG(dag_id='test-dag-2', start_date=from_dttm, schedule_interval=timedelta(hours=16)),
-        ]
+
+        dag1 = DAG(dag_id='test-dag-1', start_date=from_dttm, schedule=timedelta(hours=8))
+        dag2 = DAG(dag_id='test-dag-2', start_date=from_dttm, schedule=timedelta(hours=16))
+        mock_get_qualified_dags.return_value = [dag1, dag2]
 
         expected = {
             pendulum_datetime(2020, 1, 1, 0).timestamp() * 1000: ['test-dag-1', 'test-dag-2'],

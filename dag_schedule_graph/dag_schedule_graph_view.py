@@ -1,30 +1,48 @@
 import json
+import traceback
+from pathlib import Path
 
 import pendulum
-from flask_appbuilder import BaseView, expose
+from fastapi import FastAPI
+from fastapi.responses import HTMLResponse
+from fastapi.staticfiles import StaticFiles
 
-from dag_schedule_graph import logger
+from dag_schedule_graph.log import logger
 from dag_schedule_graph.dag_schedule import get_dag_schedules, timestamp_ms
 
+app = FastAPI()
 
-class DAGScheduleGraphView(BaseView):
-    route_base = '/dag-schedule-graph'
+PLUGIN_DIR = Path(__file__).resolve().parent
+TEMPLATE_PATH = PLUGIN_DIR / 'templates' / 'dag_schedule_graph' / 'index.html'
+STATIC_DIR = PLUGIN_DIR / 'static'
 
-    @expose('/')
-    def list(self):
+if STATIC_DIR.exists():
+    app.mount('/static', StaticFiles(directory=str(STATIC_DIR)), name='dag_schedule_graph_static')
+else:
+    logger.warning(f'Static directory not found: {STATIC_DIR}')
+
+
+@app.get('/', response_class=HTMLResponse)
+async def dag_schedule_graph_view():
+    try:
         utc = pendulum.timezone('UTC')
         from_dttm = pendulum.today(tz=utc)
-        to_dttm = pendulum.tomorrow(tz=utc)
+        to_dttm = from_dttm.add(days=1)
         logger.info(f'Getting DAG schedules - from: {from_dttm} and to: {to_dttm}')
         dag_schedules = get_dag_schedules(from_dttm, to_dttm)
-        return self.render_template('dag_schedule_graph/index.html',
-                                    from_timestamp=timestamp_ms(from_dttm),
-                                    to_timestamp=timestamp_ms(to_dttm),
-                                    dag_schedules=json.dumps(dag_schedules))
 
+        from_ts = int(timestamp_ms(from_dttm))
+        to_ts = int(timestamp_ms(to_dttm))
 
-dag_schedule_graph_view = {
-    'name': 'DAG Schedule Graph',
-    'category': 'Plugins',
-    'view': DAGScheduleGraphView()
-}
+        template = TEMPLATE_PATH.read_text()
+        html = template.replace('{{ from_timestamp }}', str(from_ts))
+        html = html.replace('{{ to_timestamp }}', str(to_ts))
+        html = html.replace('{{ dag_schedules }}', json.dumps(dag_schedules))
+
+        return HTMLResponse(content=html)
+    except Exception as e:
+        logger.error(f'Error rendering DAG schedule graph: {e}')
+        logger.error(traceback.format_exc())
+        return HTMLResponse(
+            content='<h1>DAG Schedule Graph - Error</h1><p>Check Airflow logs for details.</p>',
+            status_code=500)

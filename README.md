@@ -6,6 +6,8 @@ Airflow plugin for visualising DAG schedules within 24 hour window of a day.
 
 Each bubble indicates the number of DAGs that will run at that instant. Bubble radius is relative to the DAG count.
 
+**Requires Apache Airflow 3.1 or higher.**
+
 ## Install
 
 ```shell
@@ -28,18 +30,18 @@ docker-compose down -v
 ## Development
 
 ```shell
-# Create virtual environment using conda  
-conda create -n dag-schedule-graph python=3.7.9
+# Create virtual environment using conda
+conda create -n dag-schedule-graph python=3.11
 
 # Activate the environment
 conda activate dag-schedule-graph
 
-# Load environemnt variables
+# Load environment variables
 source .env
 
 # Create Postgres database and user
-createuser airflow_rbac
-createdb -O airflow_rbac airflow_rbac
+createuser airflow
+createdb -O airflow airflow
 
 # Install plugin and all dependencies
 pip install -e '.[dev]'
@@ -48,10 +50,10 @@ pip install -e '.[dev]'
 pytest tests
 
 # Initialize Airflow
-airflow initdb
+airflow db migrate
 
-# Create Airflow user 
-airflow create_user -u admin -e admin@gmail.com -p admin -f admin -l admin -r Admin
+# Create Airflow user
+airflow users create -u admin -e admin@gmail.com -p admin -f admin -l admin -r Admin
 
 # Build static assets
 npm run build

@@ -1,23 +1,41 @@
-{% extends 'airflow/master.html' %}
-
-{% block page_title %}DAG Schedule Graph | {{ app_name }}{% endblock %}
-
-{% block content %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DAG Schedule Graph</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        h1 {
+            color: #333;
+            margin-bottom: 20px;
+        }
+        .chart-wrapper {
+            background: #fff;
+            border-radius: 8px;
+            padding: 20px;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+        }
+    </style>
+</head>
+<body>
     <h1>DAG Schedule Graph</h1>
     <div class="chart-wrapper">
         <canvas id="chart"></canvas>
     </div>
-{% endblock %}
-
-{% block tail %}
-    {{ super() }}
 
     <script type="text/javascript">
         const DAGScheduleGraph = {
-            fromTimestamp: {{ from_timestamp | safe }},
-            toTimestamp: {{ to_timestamp | safe }},
-            dagSchedules: {{ dag_schedules | safe }}
+            fromTimestamp: {{ from_timestamp }},
+            toTimestamp: {{ to_timestamp }},
+            dagSchedules: {{ dag_schedules }}
         };
     </script>
-    <script src="{{ url_for('dag_schedule_graph.static', filename='dist/main.js') }}" type="text/javascript"></script>
-{% endblock %}
+    <script src="static/dist/main.js" type="text/javascript"></script>
+</body>
+</html>

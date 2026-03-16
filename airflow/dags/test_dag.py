@@ -1,23 +1,25 @@
 from builtins import range
+from datetime import timedelta
 
+import pendulum
 from airflow.models import DAG
-from airflow.operators.bash_operator import BashOperator
-from airflow.operators.dummy_operator import DummyOperator
-from airflow.utils.dates import days_ago
+from airflow.operators.bash import BashOperator
+from airflow.operators.empty import EmptyOperator
 
 args = {
     'owner': 'Airflow',
-    'start_date': days_ago(2),
+    'start_date': pendulum.today('UTC').add(days=-2),
 }
 
 dag1 = DAG(
     dag_id='test_dag1',
     default_args=args,
-    schedule_interval='0 5 * * *',
-    tags=['example']
+    schedule='0 5 * * *',
+    tags=['example'],
+    catchup=False,
 )
 
-run_this_last = DummyOperator(
+run_this_last = EmptyOperator(
     task_id='run_this_last',
     dag=dag1,
 )
@@ -48,8 +50,9 @@ also_run_this >> run_this_last
 dag2 = DAG(
     dag_id='test_dag2',
     default_args=args,
-    schedule_interval='0 */1 * * *',
-    tags=['example']
+    schedule='0 */1 * * *',
+    tags=['example'],
+    catchup=False,
 )
 
 t1 = BashOperator(
@@ -69,20 +72,21 @@ t1 >> t2
 dag3 = DAG(
     dag_id='test_dag3',
     default_args=args,
-    schedule_interval='0 */1 * * *',
-    tags=['example']
+    schedule='0 */1 * * *',
+    tags=['example'],
+    catchup=False,
 )
 
 t3 = BashOperator(
     task_id='test_dag3_hi',
     bash_command="echo Hi",
-    dag=dag2
+    dag=dag3
 )
 
 t4 = BashOperator(
     task_id='test_dag3_bye',
     bash_command="echo Bye",
-    dag=dag2
+    dag=dag3
 )
 
 t3 >> t4

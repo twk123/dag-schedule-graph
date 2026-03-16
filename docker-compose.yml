@@ -2,27 +2,25 @@ version: "3.8"
 
 services:
   postgres:
-    image: postgres:10
+    image: postgres:15
     environment:
-      - POSTGRES_USER=postgres
-      - POSTGRES_DB=postgres
-      - POSTGRES_PASSWORD=postgres
+      - POSTGRES_USER=airflow
+      - POSTGRES_DB=airflow
+      - POSTGRES_PASSWORD=airflow
     ports:
       - 5432:5432
     volumes:
-      - ${PWD}/scripts/docker/postgres-entrypoint.sh:/docker-entrypoint-initdb.d/postgres-entrypoint.sh
       - postgres-data:/var/lib/postgresql/data
 
-  airflow-rbac:
+  airflow:
     build:
       dockerfile: Dockerfile
       context: .
     depends_on:
       - postgres
     environment:
-      - AIRFLOW__CORE__SQL_ALCHEMY_CONN=postgresql+psycopg2://airflow_rbac:airflow_rbac@postgres:5432/airflow_rbac
+      - AIRFLOW__DATABASE__SQL_ALCHEMY_CONN=postgresql+psycopg2://airflow:airflow@postgres:5432/airflow
       - AIRFLOW__CORE__LOAD_EXAMPLES=true
-      - AIRFLOW__WEBSERVER__RBAC=true
       - AIRFLOW__WEBSERVER__RELOAD_ON_PLUGIN_CHANGE=true
     volumes:
       - ${PWD}/airflow/dags:/opt/airflow/dags

@@ -2,15 +2,16 @@ from os import path
 
 from setuptools import setup, find_packages
 
-VERSION = '0.2.1'
+VERSION = '1.0.0'
 
 install_requires = [
-    'apache-airflow>=1.10.4'
+    'apache-airflow>=3.1',
+    'pendulum>=3.0',
 ]
 
 extras_require = {
     'dev': [
-        'psycopg2',
+        'psycopg2-binary',
         'pytest',
         'pytest-env',
         'ipython',
@@ -25,6 +26,7 @@ with open(path.join(this_dir, 'README.md'), encoding='utf-8') as f:
 setup(
     name='dag-schedule-graph',
     version=VERSION,
+    python_requires='>=3.9',
     download_url=f'https://github.com/arunvelsriram/dag-schedule-graph/archive/v{VERSION}.tar.gz',
     packages=find_packages(exclude=['tests']),
     include_package_data=True,
